@@ -214,3 +214,51 @@ test("the USB settings keep the relative mouse when they restore the default dev
       .toMatchObject({ absolute_mouse: false, relative_mouse: true, camera: false });
   });
 });
+
+test("the action bar USB menu switches presets and leaves the other USB devices alone", async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  const set = { ...ALL, audio: false, camera: false, microphone: false };
+  await withDevices(page, set, async () => {
+    await open(page, "/");
+    await page.locator('[data-testid="usb-device-mode-button"]:visible').click();
+    const storage = page.getByTestId("usb-device-mode-option-keyboard_mouse_storage");
+    const keyboardOnly = page.getByTestId("usb-device-mode-option-keyboard_only");
+    await expect(storage).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByTestId("usb-device-mode-option-custom")).toHaveCount(0);
+
+    await keyboardOnly.click();
+    await expect
+      .poll(() => devices(page), { timeout: 30_000 })
+      .toEqual({ ...set, absolute_mouse: false, mass_storage: false });
+    await expect(keyboardOnly).toHaveAttribute("aria-pressed", "true", { timeout: 30_000 });
+    await expect(storage).toHaveAttribute("aria-pressed", "false");
+    await expect(page.getByTestId("usb-device-fixes")).toHaveCount(0);
+  });
+});
+
+test("the action bar USB menu shows a custom device set and links to the hardware settings", async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  const set = {
+    ...ALL,
+    mass_storage: false,
+    serial_console: false,
+    camera: false,
+    microphone: false,
+  };
+  await withDevices(page, set, async () => {
+    await open(page, "/");
+    await page.locator('[data-testid="usb-device-mode-button"]:visible').click();
+    await expect(page.getByTestId("usb-device-mode-option-custom")).toBeVisible();
+    await expect(
+      page.locator('[data-testid^="usb-device-mode-option-"][aria-pressed="true"]'),
+    ).toHaveCount(0);
+
+    await page.getByTestId("usb-device-mode-settings").click();
+    await expect(page).toHaveURL(/\/settings\/hardware$/);
+    await expect(page.getByTestId("usb-device-mode-popover")).toHaveCount(0);
+  });
+});

@@ -9,6 +9,7 @@ import {
   LuSettings,
   LuSignal,
   LuTerminal,
+  LuUsb,
   LuX,
 } from "react-icons/lu";
 import { FaKeyboard } from "react-icons/fa6";
@@ -37,6 +38,7 @@ import WakeOnLanModal from "@components/popovers/WakeOnLan/Index";
 import MountPopopover from "@components/popovers/MountPopover";
 import ExtensionPopover from "@components/popovers/ExtensionPopover";
 import HostMediaPopover, { HostMediaIcon } from "@components/popovers/HostMediaPopover";
+import UsbDeviceModePopover from "@components/popovers/UsbDeviceModePopover";
 import { useHostMediaStore } from "@hooks/useHostMedia";
 import { JsonRpcResponse, useJsonRpc } from "@hooks/useJsonRpc";
 import { m } from "@localizations/messages.js";
@@ -132,6 +134,35 @@ export default function Actionbar({
   ];
   const toggleTerminal = (type: AvailableTerminalTypes) =>
     setTerminalType(terminalType === type ? "none" : type);
+
+  // Shown next to each of the two Virtual Keyboard buttons.
+  const usbDeviceMode = (
+    <Popover>
+      <PopoverButton as={Fragment}>
+        <Button
+          size="XS"
+          theme="light"
+          text={m.action_bar_usb_devices()}
+          LeadingIcon={LuUsb}
+          data-testid="usb-device-mode-button"
+          onClick={() => setDisableVideoFocusTrap(true)}
+        />
+      </PopoverButton>
+      <PopoverPanel
+        anchor="bottom start"
+        transition
+        className={cx(
+          "z-10 flex w-[360px] max-w-[95vw] origin-top flex-col overflow-visible!",
+          "flex origin-top flex-col transition duration-300 ease-out data-closed:translate-y-8 data-closed:opacity-0",
+        )}
+      >
+        {({ open }) => {
+          checkIfStateChanged(open);
+          return <UsbDeviceModePopover />;
+        }}
+      </PopoverPanel>
+    </Popover>
+  );
 
   return (
     <Container
@@ -355,6 +386,7 @@ export default function Actionbar({
               onClick={toggleVirtualKeyboard}
             />
           </div>
+          <div className="hidden lg:block">{usbDeviceMode}</div>
         </div>
 
         <div
@@ -400,6 +432,7 @@ export default function Actionbar({
               />
             </div>
           )}
+          <div className="block lg:hidden">{usbDeviceMode}</div>
           <div className="hidden md:block">
             <Button
               size="XS"
