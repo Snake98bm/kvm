@@ -855,6 +855,8 @@
     "mount_url_description": "Herhangi bir genel web adresinden dosya bağlayın",
     "mount_url_input_label": "Görüntü URL'si",
     "mount_url_mount": "URL Bağlantısı",
+    "mount_usb_storage_off": "USB depolama kapalı",
+    "mount_usb_storage_off_description": "Sanal medyayı hedef bilgisayara göstermek için açın.",
     "mount_view_device_description": "JetKVM depolamasından bağlanacak bir görüntü seçin",
     "mount_view_device_title": "JetKVM Depolamasından Bağla",
     "mount_view_url_description": "Bağlanacak görüntü dosyasının URL'sini girin",

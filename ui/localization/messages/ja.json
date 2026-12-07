@@ -864,6 +864,8 @@
     "mount_url_description": "公開Webアドレスからファイルをマウントします",
     "mount_url_input_label": "イメージURL",
     "mount_url_mount": "URLマウント",
+    "mount_usb_storage_off": "USB マスストレージがオフです",
+    "mount_usb_storage_off_description": "オンにすると、仮想メディアをターゲットコンピュータに表示できます。",
     "mount_view_device_description": "JetKVMストレージからマウントするイメージを選択",
     "mount_view_device_title": "JetKVMストレージからマウント",
     "mount_view_url_description": "マウントするイメージファイルのURLを入力",

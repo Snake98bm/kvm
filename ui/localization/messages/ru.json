@@ -864,6 +864,8 @@
     "mount_url_description": "Смонтируйте файлы с любого публичного веб-адреса",
     "mount_url_input_label": "URL изображения",
     "mount_url_mount": "Монтирование URL",
+    "mount_usb_storage_off": "USB-накопитель выключен",
+    "mount_usb_storage_off_description": "Включите его, чтобы целевой компьютер видел виртуальные носители.",
     "mount_view_device_description": "Выберите изображение для монтирования из хранилища JetKVM",
     "mount_view_device_title": "Монтирование из хранилища JetKVM",
     "mount_view_url_description": "Введите URL файла изображения для монтирования",

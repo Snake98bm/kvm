@@ -910,6 +910,8 @@
     "mount_url_description": "Монтуйте файли з будь-якої публічної вебадреси",
     "mount_url_input_label": "URL образу",
     "mount_url_mount": "Монтування з URL",
+    "mount_usb_storage_off": "USB Mass Storage вимкнено",
+    "mount_usb_storage_off_description": "Увімкніть його, щоб цільовий комп'ютер бачив віртуальні носії.",
     "mount_view_device_description": "Виберіть образ для монтування зі сховища JetKVM",
     "mount_view_device_title": "Монтування зі сховища JetKVM",
     "mount_view_url_description": "Введіть URL файлу образу для монтування",

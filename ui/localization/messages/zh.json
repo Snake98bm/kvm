@@ -864,6 +864,8 @@
     "mount_url_description": "从任意公共网址挂载文件。",
     "mount_url_input_label": "镜像 URL",
     "mount_url_mount": "从 URL 挂载",
+    "mount_usb_storage_off": "USB 大容量存储已关闭",
+    "mount_usb_storage_off_description": "开启后，目标计算机才能看到虚拟介质。",
     "mount_view_device_description": "从 JetKVM 存储中选择一个镜像进行挂载。",
     "mount_view_device_title": "从 JetKVM 存储挂载",
     "mount_view_url_description": "输入要挂载的镜像文件的 URL。",

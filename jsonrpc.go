@@ -792,6 +792,9 @@ func rpcSetMassStorageMode(mode string) (string, error) {
 
 	logger.Info().Str("mode", mode).Msg("Setting mass storage mode")
 
+	if err := requireMassStorage(); err != nil {
+		return "", err
+	}
 	err := setMassStorageMode(cdrom)
 	if err != nil {
 		return "", fmt.Errorf("failed to set mass storage mode: %w", err)

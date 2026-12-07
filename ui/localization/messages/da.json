@@ -864,6 +864,8 @@
     "mount_url_description": "Monter filer fra enhver offentlig webadresse",
     "mount_url_input_label": "Billed-URL",
     "mount_url_mount": "URL-montering",
+    "mount_usb_storage_off": "USB-masselagring er slået fra",
+    "mount_usb_storage_off_description": "Slå den til for at vise virtuelle medier til målcomputeren.",
     "mount_view_device_description": "Vælg et billede, der skal monteres, fra JetKVM-lageret",
     "mount_view_device_title": "Monter fra JetKVM-lager",
     "mount_view_url_description": "Indtast en URL til den billedfil, der skal monteres",

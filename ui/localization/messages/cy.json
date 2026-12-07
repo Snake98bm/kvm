@@ -859,6 +859,8 @@
     "mount_url_description": "Mowntio ffeiliau o unrhyw gyfeiriad gwe cyhoeddus",
     "mount_url_input_label": "URL Delwedd",
     "mount_url_mount": "Mowntiad URL",
+    "mount_usb_storage_off": "Mae storfa dorfol USB wedi'i diffodd",
+    "mount_usb_storage_off_description": "Trowch hi ymlaen i ddangos cyfryngau rhithwir i'r cyfrifiadur targed.",
     "mount_view_device_description": "Dewiswch ddelwedd i'w mowntio o storfa JetKVM",
     "mount_view_device_title": "Mowntio o Storfa JetKVM",
     "mount_view_url_description": "Rhowch URL i'r ffeil ddelwedd i'w mowntio",

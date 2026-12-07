@@ -262,3 +262,32 @@ test("the action bar USB menu shows a custom device set and links to the hardwar
     await expect(page.getByTestId("usb-device-mode-popover")).toHaveCount(0);
   });
 });
+
+test("the mount menu offers to turn on USB storage while it is off", async ({ page }) => {
+  test.setTimeout(120_000);
+  const set = {
+    ...ALL,
+    mass_storage: false,
+    serial_console: false,
+    camera: false,
+    microphone: false,
+  };
+  await withDevices(page, set, async () => {
+    await open(page, "/");
+    await expect(
+      callJsonRpc(page, "mountWithStorage", { filename: "my-image.iso", mode: "CDROM" }),
+    ).rejects.toThrow(/USB storage is turned off/);
+
+    await page.getByRole("button", { name: "Virtual Media" }).click();
+    const notice = page.getByTestId("mount-usb-storage-off");
+    await expect(notice).toBeVisible();
+    await expect(page.getByTestId("mount-add-new-media")).toBeDisabled();
+
+    await page.getByTestId("mount-usb-storage-turn-on").click();
+    await expect
+      .poll(() => devices(page), { timeout: 30_000 })
+      .toMatchObject({ mass_storage: true, serial_console: false, camera: false });
+    await expect(notice).toHaveCount(0, { timeout: 30_000 });
+    await expect(page.getByTestId("mount-add-new-media")).toBeEnabled();
+  });
+});

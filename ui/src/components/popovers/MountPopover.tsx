@@ -1,6 +1,6 @@
 import { PlusCircleIcon } from "@heroicons/react/20/solid";
-import { forwardRef, useEffect, useCallback } from "react";
-import { LuDisc, LuLink, LuPlus, LuRadioReceiver } from "react-icons/lu";
+import { forwardRef, useEffect, useCallback, useState } from "react";
+import { LuDisc, LuLink, LuPlus, LuRadioReceiver, LuTriangleAlert } from "react-icons/lu";
 import { useClose } from "@headlessui/react";
 import { useLocation } from "react-router";
 
@@ -13,6 +13,7 @@ import { SettingsPageHeader } from "@components/SettingsPageheader";
 import { JsonRpcResponse, useJsonRpc } from "@hooks/useJsonRpc";
 import { useDeviceUiNavigation } from "@hooks/useAppNavigation";
 import { useVideoStreamPause } from "@hooks/useVideoStreamPause";
+import { UsbDeviceFixes, UsbDeviceSet, useUsbDeviceSwitch } from "@components/UsbDeviceFixes";
 import notifications from "@/notifications";
 
 const MountPopopover = forwardRef<HTMLDivElement, object>((_props, ref) => {
@@ -30,6 +31,21 @@ const MountPopopover = forwardRef<HTMLDivElement, object>((_props, ref) => {
       }
     });
   }, [send, setRemoteVirtualMediaState]);
+
+  // A mount needs the USB mass storage device. While it is off, offer to turn
+  // it on here instead of the mount dialog.
+  const [storageOff, setStorageOff] = useState(false);
+  useEffect(() => {
+    send("getUsbDevices", {}, (response: JsonRpcResponse) => {
+      if ("error" in response) return;
+      setStorageOff((response.result as UsbDeviceSet).mass_storage === false);
+    });
+  }, [send]);
+  const onUsbApplied = useCallback((set: UsbDeviceSet) => {
+    setStorageOff(!set.mass_storage);
+    if (set.mass_storage) notifications.success(m.usb_device_updated());
+  }, []);
+  const usb = useUsbDeviceSwitch(onUsbApplied);
 
   const handleUnmount = () => {
     send("unmountImage", {}, (response: JsonRpcResponse) => {
@@ -230,6 +246,33 @@ const MountPopopover = forwardRef<HTMLDivElement, object>((_props, ref) => {
           </div>
         </div>
 
+        {storageOff && (
+          <Card>
+            <div className="flex items-start gap-x-2 p-3" data-testid="mount-usb-storage-off">
+              <LuTriangleAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+              <div className="grow space-y-0.5">
+                <div className="text-sm font-semibold text-black dark:text-white">
+                  {m.mount_usb_storage_off()}
+                </div>
+                <div className="text-sm text-slate-700 dark:text-slate-300">
+                  {m.mount_usb_storage_off_description()}
+                </div>
+              </div>
+              <Button
+                size="XS"
+                theme="light"
+                text={m.usb_device_turn_on()}
+                className="shrink-0"
+                loading={usb.busy}
+                disabled={usb.busy || !!usb.choice}
+                data-testid="mount-usb-storage-turn-on"
+                onClick={() => usb.request({ mass_storage: true })}
+              />
+            </div>
+          </Card>
+        )}
+        <UsbDeviceFixes usb={usb} />
+
         {!remoteVirtualMediaState && (
           <div
             className="flex animate-fadeIn items-center justify-end space-x-2 opacity-0"
@@ -250,6 +293,8 @@ const MountPopopover = forwardRef<HTMLDivElement, object>((_props, ref) => {
               size="SM"
               theme="primary"
               text={m.mount_add_new_media()}
+              disabled={storageOff}
+              data-testid="mount-add-new-media"
               onClick={() => {
                 setModalView("mode");
                 navigateTo("/mount");

@@ -864,6 +864,8 @@
     "mount_url_description": "Monte arquivos de qualquer endereço web público",
     "mount_url_input_label": "URL da Imagem",
     "mount_url_mount": "Montagem por URL",
+    "mount_usb_storage_off": "O armazenamento em massa USB está desligado",
+    "mount_usb_storage_off_description": "Ligue-o para mostrar mídia virtual ao computador de destino.",
     "mount_view_device_description": "Selecione uma imagem para montar do armazenamento JetKVM",
     "mount_view_device_title": "Montar do Armazenamento JetKVM",
     "mount_view_url_description": "Digite uma URL para o arquivo de imagem a ser montado",

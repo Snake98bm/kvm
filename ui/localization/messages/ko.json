@@ -841,6 +841,8 @@
     "mount_url_description": "공개 웹 주소의 파일을 마운트합니다",
     "mount_url_input_label": "이미지 URL",
     "mount_url_mount": "URL 마운트",
+    "mount_usb_storage_off": "USB 대용량 저장 장치가 꺼져 있습니다",
+    "mount_usb_storage_off_description": "켜면 대상 컴퓨터에 가상 미디어를 표시할 수 있습니다.",
     "mount_view_device_description": "JetKVM 저장소에서 마운트할 이미지를 선택하세요",
     "mount_view_device_title": "JetKVM 저장소에서 마운트",
     "mount_view_url_description": "마운트할 이미지 파일의 URL을 입력하세요",

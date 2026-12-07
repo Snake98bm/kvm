@@ -51,6 +51,9 @@ func writeBuiltinInstaller(image []byte) error {
 }
 
 func prepareBuiltinInstallerMount() error {
+	if err := requireMassStorage(); err != nil {
+		return err
+	}
 	virtualMediaStateMutex.Lock()
 	defer virtualMediaStateMutex.Unlock()
 	if currentVirtualMediaState != nil {

@@ -100,7 +100,21 @@ func ejectMassStorageImage() error {
 	return nil
 }
 
+// ErrMassStorageOff refuses a mount while the USB mass storage device is off:
+// the gadget then has no LUN to hold a medium.
+var ErrMassStorageOff = errors.New("USB storage is turned off; turn on USB storage to mount media")
+
+func requireMassStorage() error {
+	if devices := effectiveUsbDevices(); devices != nil && !devices.MassStorage {
+		return ErrMassStorageOff
+	}
+	return nil
+}
+
 func mountImage(imagePath string) error {
+	if err := requireMassStorage(); err != nil {
+		return err
+	}
 	err := ejectMassStorageImage()
 	if err != nil {
 		return fmt.Errorf("remove mass storage image error: %w", err)
@@ -130,6 +144,9 @@ func initImagesFolder() error {
 
 func rpcMountBuiltInImage(filename string) error {
 	logger.Info().Str("filename", filename).Msg("Mount Built-In Image")
+	if err := requireMassStorage(); err != nil {
+		return err
+	}
 	if err := initImagesFolder(); err != nil {
 		return err
 	}
@@ -321,8 +338,12 @@ func unmountImageLocked() error {
 	virtualMediaStateMutex.Lock()
 	defer virtualMediaStateMutex.Unlock()
 
-	if err := ejectMassStorageImage(); err != nil {
-		return fmt.Errorf("failed to unmount image: %w", err)
+	// With USB storage off the gadget has no LUN, so there is no medium to
+	// eject: only the image left from before storage was turned off is let go.
+	if requireMassStorage() == nil {
+		if err := ejectMassStorageImage(); err != nil {
+			return fmt.Errorf("failed to unmount image: %w", err)
+		}
 	}
 
 	time.Sleep(500 * time.Millisecond)
@@ -393,6 +414,11 @@ func getInitialVirtualMediaState() (*VirtualMediaState, error) {
 func setInitialVirtualMediaState() error {
 	virtualMediaStateMutex.Lock()
 	defer virtualMediaStateMutex.Unlock()
+	if requireMassStorage() != nil {
+		currentVirtualMediaState = nil
+		logger.Debug().Msg("USB storage is off, no virtual media to restore")
+		return nil
+	}
 	initialState, err := getInitialVirtualMediaState()
 	if err != nil {
 		return fmt.Errorf("failed to get initial virtual media state: %w", err)
@@ -404,6 +430,9 @@ func setInitialVirtualMediaState() error {
 }
 
 func prepareHTTPMount(url string, mode VirtualMediaMode) error {
+	if err := requireMassStorage(); err != nil {
+		return err
+	}
 	url = strings.TrimSpace(url)
 
 	virtualMediaStateMutex.RLock()
@@ -476,6 +505,9 @@ func rpcMountWithHTTP(url string, mode VirtualMediaMode) error {
 }
 
 func prepareStorageMount(filename string, mode VirtualMediaMode) error {
+	if err := requireMassStorage(); err != nil {
+		return err
+	}
 	virtualMediaStateMutex.Lock()
 	defer virtualMediaStateMutex.Unlock()
 	if currentVirtualMediaState != nil {

@@ -910,6 +910,8 @@
     "mount_url_description": "Mount files from any public web address",
     "mount_url_input_label": "Image URL",
     "mount_url_mount": "URL Mount",
+    "mount_usb_storage_off": "USB mass storage is off",
+    "mount_usb_storage_off_description": "Turn it on to show virtual media to the target computer.",
     "mount_view_device_description": "Select an image to mount from the JetKVM storage",
     "mount_view_device_title": "Mount from JetKVM Storage",
     "mount_view_url_description": "Enter an URL to the image file to mount",

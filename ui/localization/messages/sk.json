@@ -851,6 +851,8 @@
     "mount_url_description": "Pripojiť súbory z ľubovoľnej verejnej webovej adresy",
     "mount_url_input_label": "URL obrázka",
     "mount_url_mount": "URL pripojenie",
+    "mount_usb_storage_off": "USB Mass Storage je vypnuté",
+    "mount_usb_storage_off_description": "Zapnite ho, aby cieľový počítač videl virtuálne médiá.",
     "mount_view_device_description": "Vyberte obrázok na pripojenie z JetKVM úložiska",
     "mount_view_device_title": "Pripojiť z JetKVM úložiska",
     "mount_view_url_description": "Zadajte URL k obrazovému súboru na pripojenie",

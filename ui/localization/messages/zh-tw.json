@@ -864,6 +864,8 @@
     "mount_url_description": "從任何公開網址掛載檔案",
     "mount_url_input_label": "映像檔網址",
     "mount_url_mount": "網址掛載",
+    "mount_usb_storage_off": "USB 大量儲存裝置已關閉",
+    "mount_usb_storage_off_description": "開啟後，目標電腦才能看到虛擬媒體。",
     "mount_view_device_description": "從 JetKVM 儲存空間選擇映像檔以掛載",
     "mount_view_device_title": "從 JetKVM 儲存空間掛載",
     "mount_view_url_description": "輸入要掛載的映像檔網址",
