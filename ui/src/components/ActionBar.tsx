@@ -38,7 +38,7 @@ import WakeOnLanModal from "@components/popovers/WakeOnLan/Index";
 import MountPopopover from "@components/popovers/MountPopover";
 import ExtensionPopover from "@components/popovers/ExtensionPopover";
 import HostMediaPopover, { HostMediaIcon } from "@components/popovers/HostMediaPopover";
-import UsbDeviceModePopover from "@components/popovers/UsbDeviceModePopover";
+import UsbDeviceModePopover, { useUsbDeviceMode } from "@components/popovers/UsbDeviceModePopover";
 import { useHostMediaStore } from "@hooks/useHostMedia";
 import { JsonRpcResponse, useJsonRpc } from "@hooks/useJsonRpc";
 import { m } from "@localizations/messages.js";
@@ -135,8 +135,10 @@ export default function Actionbar({
   const toggleTerminal = (type: AvailableTerminalTypes) =>
     setTerminalType(terminalType === type ? "none" : type);
 
-  // Shown next to each of the two Virtual Keyboard buttons.
-  const usbDeviceMode = (
+  // Shown next to each of the two Virtual Keyboard buttons. Both share one
+  // state, which outlives the menu closing.
+  const usbDeviceMode = useUsbDeviceMode();
+  const usbDeviceModeMenu = (
     <Popover>
       <PopoverButton as={Fragment}>
         <Button
@@ -158,7 +160,7 @@ export default function Actionbar({
       >
         {({ open }) => {
           checkIfStateChanged(open);
-          return <UsbDeviceModePopover />;
+          return <UsbDeviceModePopover mode={usbDeviceMode} />;
         }}
       </PopoverPanel>
     </Popover>
@@ -386,7 +388,7 @@ export default function Actionbar({
               onClick={toggleVirtualKeyboard}
             />
           </div>
-          <div className="hidden lg:block">{usbDeviceMode}</div>
+          <div className="hidden lg:block">{usbDeviceModeMenu}</div>
         </div>
 
         <div
@@ -432,7 +434,7 @@ export default function Actionbar({
               />
             </div>
           )}
-          <div className="block lg:hidden">{usbDeviceMode}</div>
+          <div className="block lg:hidden">{usbDeviceModeMenu}</div>
           <div className="hidden md:block">
             <Button
               size="XS"

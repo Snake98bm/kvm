@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { LuCheck, LuSettings } from "react-icons/lu";
+import { LuCheck, LuSettings, LuTriangleAlert } from "react-icons/lu";
 import { useClose } from "@headlessui/react";
 
 import { cx } from "@/cva.config";
@@ -21,29 +21,28 @@ const optionClass = cx(
   "text-slate-700 dark:text-slate-200",
 );
 
-export default function UsbDeviceModePopover() {
+// The state of the USB device menu. The action bar holds it, so a switch that
+// is still running, or the fixes it offers, are there again when the menu is
+// opened again after it was closed.
+export function useUsbDeviceMode() {
   const { send } = useJsonRpc();
-  const { navigateTo } = useDeviceUiNavigation();
-  const close = useClose();
   const mouseMode = useMouseStore(state => state.mouseMode);
   const [devices, setDevices] = useState<UsbDeviceConfig | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [requested, setRequested] = useState<string | null>(null);
 
   const load = useCallback(() => {
+    setLoadError(null);
     send("getUsbDevices", {}, (resp: JsonRpcResponse) => {
       if ("error" in resp) {
-        notifications.error(
-          m.usb_device_failed_load({ error: String(resp.error.data || m.unknown_error()) }),
-        );
+        // A device set that may be stale must not decide what a preset does.
+        setDevices(null);
+        setLoadError(String(resp.error.data || resp.error.message || m.unknown_error()));
         return;
       }
       setDevices(resp.result as UsbDeviceConfig);
     });
   }, [send]);
-
-  useEffect(() => {
-    load();
-  }, [load]);
 
   const onApplied = useCallback((set: UsbDeviceSet) => {
     setDevices(set);
@@ -55,10 +54,26 @@ export default function UsbDeviceModePopover() {
   // device set already matches needs no request.
   const active = devices ? findUsbPreset(devices, false) : undefined;
   const choose = (preset: UsbPreset) => {
-    if (preset === active) return;
+    if (!devices || usb.busy || preset === active) return;
     setRequested(preset.value);
     usb.request(usbPresetChange(preset, mouseMode));
   };
+
+  return { devices, loadError, load, usb, active, requested, choose };
+}
+
+export type UsbDeviceMode = ReturnType<typeof useUsbDeviceMode>;
+
+export default function UsbDeviceModePopover({ mode }: { mode: UsbDeviceMode }) {
+  const { navigateTo } = useDeviceUiNavigation();
+  const close = useClose();
+  const { devices, loadError, load, usb, active, requested, choose } = mode;
+
+  // Load the devices when the menu opens and again when a switch ends, also
+  // one that failed, so the menu never marks a preset from an old device set.
+  useEffect(() => {
+    if (!usb.busy) load();
+  }, [usb.busy, load]);
 
   return (
     <GridCard>
@@ -67,6 +82,15 @@ export default function UsbDeviceModePopover() {
           title={m.action_bar_usb_devices()}
           description={m.usb_device_description()}
         />
+        {loadError && !devices && (
+          <div className="flex items-start gap-x-2" data-testid="usb-device-mode-load-error">
+            <LuTriangleAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+            <div className="grow text-sm text-slate-700 dark:text-slate-300">
+              {m.usb_device_failed_load({ error: loadError })}
+            </div>
+            <Button size="XS" theme="light" text={m.retry()} onClick={load} />
+          </div>
+        )}
         <div className="space-y-0.5">
           {usbPresets.map(preset => {
             const on = preset === active;
@@ -82,7 +106,7 @@ export default function UsbDeviceModePopover() {
                   "cursor-pointer hover:bg-blue-50 dark:hover:bg-slate-700",
                   "disabled:pointer-events-none",
                   on && "bg-blue-50 text-blue-700 dark:bg-slate-700 dark:text-blue-400",
-                  usb.busy && "opacity-50",
+                  (usb.busy || !devices) && "opacity-50",
                 )}
                 onClick={() => choose(preset)}
               >
