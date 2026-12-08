@@ -271,6 +271,9 @@ func unmountImageLocked() error {
 		nbdDevice.Close()
 		nbdDevice = nil
 	}
+	if currentVirtualMediaState != nil && currentVirtualMediaState.Source == Network {
+		unmountNetworkShare()
+	}
 	currentVirtualMediaState = nil
 	return nil
 }
@@ -316,6 +319,12 @@ func getInitialVirtualMediaState() (*VirtualMediaState, error) {
 		initialState.Size = 1
 	default:
 		initialState.Filename = filepath.Base(diskPath)
+		if strings.HasPrefix(diskPath, netMountPoint+"/") {
+			// The share outlived an app restart. No stat: it may be gone.
+			initialState.Source = Network
+			initialState.URL = strings.TrimPrefix(diskPath, netMountPoint+"/")
+			return initialState, nil
+		}
 		// get size from file
 		logger.Info().Str("diskPath", diskPath).Msg("getting file size")
 		info, err := os.Stat(diskPath)
@@ -423,6 +432,9 @@ func prepareStorageMount(filename string, mode VirtualMediaMode) error {
 		return fmt.Errorf("another virtual media is already mounted")
 	}
 	if err := errIfDownloading(filename); err != nil {
+		return err
+	}
+	if err := errIfNetworkCopying(filename); err != nil {
 		return err
 	}
 
@@ -550,6 +562,9 @@ func rpcDeleteStorageFile(filename string) error {
 	if err := errIfDownloading(sanitizedFilename); err != nil {
 		return err
 	}
+	if err := errIfNetworkCopying(sanitizedFilename); err != nil {
+		return err
+	}
 
 	fullPath := filepath.Join(imagesFolder, sanitizedFilename)
 
@@ -580,6 +595,9 @@ func rpcStartStorageFileUpload(filename string, size int64) (*StorageFileUpload,
 
 	filePath := path.Join(imagesFolder, sanitizedFilename)
 	uploadPath := filePath + ".incomplete"
+	if err := errIfNetworkCopying(sanitizedFilename + ".incomplete"); err != nil {
+		return nil, err
+	}
 
 	// Held from the exists check through the open: finishUpload renames
 	// under the same lock, so the partial file cannot change in between.

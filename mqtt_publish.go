@@ -301,6 +301,9 @@ func (m *MQTTManager) publishVirtualMediaState() {
 				}
 			}
 			state.MountedImage = imageName
+		case Network:
+			state.Source = "network"
+			state.MountedImage = currentVirtualMediaState.Filename
 		}
 	}
 	virtualMediaStateMutex.RUnlock()

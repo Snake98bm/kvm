@@ -125,6 +125,7 @@ type Config struct {
 	HideDisplayWhenIdle  bool                 `json:"host_display_disable_when_idle"`
 	NativeMaxRestart     uint                 `json:"native_max_restart_attempts"`
 	MqttConfig           *MQTTConfig          `json:"mqtt_config"`
+	NetworkMount         *NetMountSettings    `json:"network_mount,omitempty"`
 	AudioEnabled         bool                 `json:"audio_enabled"`
 	OSServices           *OSServicesConfig    `json:"os_services"`
 	APIAccess            APIAccessConfig      `json:"api_access"`

@@ -258,6 +258,8 @@ go test -run TestAPIReferenceIsCurrent -update-api-reference .
 | `getKeyboardLayouts` |  | object[] |
 | `getKeyboardLedState` |  | object |
 | `getLocalVersion` |  | object |
+| `getNetworkCopyState` |  | object |
+| `getNetworkMountSupport` |  | object |
 | `getStorageDownloadState` |  | object |
 | `getStorageSpace` |  | object |
 | `getUsbEmulationState` |  | boolean |
@@ -270,8 +272,10 @@ go test -run TestAPIReferenceIsCurrent -update-api-reference .
 | Method | Parameters | Result |
 |---|---|---|
 | `absMouseReport` | `x`: number, `y`: number, `buttons`: number |  |
+| `cancelNetworkCopy` |  |  |
 | `cancelStorageDownload` |  |  |
 | `getKeyboardMacros` |  | any |
+| `getNetworkMountSettings` |  | object |
 | `getWakeOnLanDevices` |  | object[] |
 | `guestClipboardGet` |  | object |
 | `guestClipboardSet` | `text`: string | object |
@@ -279,6 +283,7 @@ go test -run TestAPIReferenceIsCurrent -update-api-reference .
 | `keypressReport` | `key`: number, `press`: boolean |  |
 | `mountBuiltinInstaller` |  |  |
 | `mountWithHTTP` | `url`: string, `mode`: string |  |
+| `mountWithNetwork` | `settings`: object, `mode`: string |  |
 | `mountWithStorage` | `filename`: string, `mode`: string |  |
 | `relMouseReport` | `dx`: number, `dy`: number, `buttons`: number |  |
 | `runKeyboardMacro` | `macro`: string |  |
@@ -286,6 +291,7 @@ go test -run TestAPIReferenceIsCurrent -update-api-reference .
 | `setATXPowerAction` | `action`: string |  |
 | `setDCPowerState` | `enabled`: boolean |  |
 | `setJigglerState` | `enabled`: boolean |  |
+| `startNetworkCopy` | `settings`: object, `mode`: string | object |
 | `startStorageDownload` | `url`: string, `filename`: string | object |
 | `unmountImage` |  |  |
 | `wakeHost` |  |  |

@@ -55,6 +55,9 @@ func rpcStartStorageDownload(url string, filename string) (*imagedownload.State,
 		return nil, err
 	}
 	partial := filename + imagedownload.IncompleteSuffix
+	if err := errIfNetworkCopying(partial); err != nil {
+		return nil, err
+	}
 
 	virtualMediaStateMutex.RLock()
 	defer virtualMediaStateMutex.RUnlock()

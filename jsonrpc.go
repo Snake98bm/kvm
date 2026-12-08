@@ -125,7 +125,7 @@ func onRPCMessage(message webrtc.DataChannelMessage, session *Session) {
 
 	scopedLogger := jsonRpcLogger.With().
 		Str("method", request.Method).
-		Interface("params", request.Params).
+		Interface("params", redactRPCParams(request.Params)).
 		Interface("id", request.ID).Logger()
 
 	scopedLogger.Trace().Msg("Received RPC request")
@@ -447,6 +447,7 @@ type SSHKeyState struct {
 // Tailscale card (Network page), each shown only when reported.
 // storage_download: the device can download an image from a URL into its
 // storage (startStorageDownload); the mount page hides the control without it.
+// network_mount: the firmware has mount.cifs or smbclient (Network Mount).
 func rpcGetDeviceCapabilities() ([]string, error) {
 	capabilities := []string{
 		"shell", "extensions", "usb_serial", "custom_edid", "upload_channel", "video_during_update",
@@ -456,6 +457,9 @@ func rpcGetDeviceCapabilities() ([]string, error) {
 	}
 	if osServices != nil {
 		capabilities = append(capabilities, "os_services")
+	}
+	if networkMountSupported() {
+		capabilities = append(capabilities, "network_mount")
 	}
 	return capabilities, nil
 }
@@ -1625,6 +1629,12 @@ var rpcHandlers = map[string]RPCHandler{
 	"getStorageSpace":            {Func: rpcGetStorageSpace, Role: APIRoleView},
 	"mountWithHTTP":              {Func: rpcMountWithHTTP, Params: []string{"url", "mode"}, Role: APIRoleControl},
 	"mountWithStorage":           {Func: rpcMountWithStorage, Params: []string{"filename", "mode"}, Role: APIRoleControl},
+	"getNetworkMountSupport":     {Func: rpcGetNetworkMountSupport, Role: APIRoleView},
+	"getNetworkMountSettings":    {Func: rpcGetNetworkMountSettings, Role: APIRoleControl},
+	"mountWithNetwork":           {Func: rpcMountWithNetwork, Params: []string{"settings", "mode"}, Role: APIRoleControl},
+	"startNetworkCopy":           {Func: rpcStartNetworkCopy, Params: []string{"settings", "mode"}, Role: APIRoleControl},
+	"getNetworkCopyState":        {Func: rpcGetNetworkCopyState, Role: APIRoleView},
+	"cancelNetworkCopy":          {Func: rpcCancelNetworkCopy, Role: APIRoleControl},
 	"listStorageFiles":           {Func: rpcListStorageFiles, Role: APIRoleView},
 	"deleteStorageFile":          {Func: rpcDeleteStorageFile, Params: []string{"filename"}},
 	"startStorageFileUpload":     {Func: rpcStartStorageFileUpload, Params: []string{"filename", "size"}},

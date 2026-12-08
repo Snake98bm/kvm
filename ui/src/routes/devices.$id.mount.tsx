@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { LuLink, LuRadioReceiver, LuCheck, LuUpload, LuDownload } from "react-icons/lu";
+import { LuLink, LuRadioReceiver, LuCheck, LuUpload, LuDownload, LuNetwork } from "react-icons/lu";
 import { PlusCircleIcon, ExclamationTriangleIcon } from "@heroicons/react/20/solid";
 import { TrashIcon } from "@heroicons/react/16/solid";
 
@@ -17,6 +17,7 @@ import AutoHeight from "@components/AutoHeight";
 import { Button } from "@components/Button";
 import Card, { GridCard } from "@components/Card";
 import Fieldset from "@components/Fieldset";
+import { CheckboxWithLabel } from "@components/Checkbox";
 import { InputFieldWithLabel } from "@/components/InputField";
 import { formatters } from "@/utils";
 import { DEVICE_API } from "@/ui.config";
@@ -125,13 +126,27 @@ export function Dialog({ onClose }: Readonly<{ onClose: () => void }>) {
     clearMountMediaState();
   }
 
-  const [selectedMode, setSelectedMode] = useState<"url" | "device">("url");
+  function handleNetworkMount(
+    settings: NetworkMountSettings,
+    mode: RemoteVirtualMediaState["mode"],
+  ) {
+    setMountInProgress(true);
+    send("mountWithNetwork", { settings, mode }, (resp: JsonRpcResponse) => {
+      setMountInProgress(false);
+      if ("error" in resp) return triggerError(resp.error.data || resp.error.message);
+      syncRemoteVirtualMediaState()
+        .then(() => onClose())
+        .catch(err => triggerError(String(err)));
+    });
+  }
+
+  const [selectedMode, setSelectedMode] = useState<MountSourceMode>("url");
   return (
     <AutoHeight>
       <div
         className={cx("mx-auto max-w-4xl px-4 transition-all duration-300 ease-in-out", {
           "max-w-4xl": modalView === "mode",
-          "max-w-2xl": modalView === "device",
+          "max-w-2xl": modalView === "device" || modalView === "network",
           "max-w-xl":
             modalView === "url" ||
             modalView === "upload" ||
@@ -170,6 +185,15 @@ export function Dialog({ onClose }: Readonly<{ onClose: () => void }>) {
                   onMount={(url, mode) => {
                     handleUrlMount(url, mode);
                   }}
+                />
+              )}
+
+              {modalView === "network" && (
+                <NetworkView
+                  mountInProgress={mountInProgress}
+                  onBack={() => setModalView("mode")}
+                  onMount={handleNetworkMount}
+                  onCopied={() => syncRemoteVirtualMediaState().then(onClose, () => onClose())}
                 />
               )}
 
@@ -231,16 +255,19 @@ export function Dialog({ onClose }: Readonly<{ onClose: () => void }>) {
   );
 }
 
+type MountSourceMode = "url" | "device" | "network";
+
 function ModeSelectionView({
   onClose,
   selectedMode,
   setSelectedMode,
 }: {
   onClose: () => void;
-  selectedMode: "url" | "device";
-  setSelectedMode: (mode: "url" | "device") => void;
+  selectedMode: MountSourceMode;
+  setSelectedMode: (mode: MountSourceMode) => void;
 }) {
   const { setModalView } = useMountMediaStore();
+  const networkMount = useCapability("network_mount");
 
   return (
     <div className="w-full space-y-4">
@@ -270,6 +297,18 @@ function ModeSelectionView({
             tag: null,
             disabled: false,
           },
+          ...(networkMount
+            ? [
+                {
+                  label: m.mount_network_mount(),
+                  value: "network",
+                  description: m.mount_network_mount_description(),
+                  icon: LuNetwork,
+                  tag: null,
+                  disabled: false,
+                },
+              ]
+            : []),
         ].map(({ label, description, value: mode, icon: Icon, tag, disabled }, index) => (
           <div
             key={label}
@@ -291,7 +330,7 @@ function ModeSelectionView({
             >
               <div
                 className="relative z-50 flex flex-col items-start p-4 select-none"
-                onClick={() => (disabled ? null : setSelectedMode(mode as "url" | "device"))}
+                onClick={() => (disabled ? null : setSelectedMode(mode as MountSourceMode))}
               >
                 <div>
                   <Card>
@@ -498,6 +537,194 @@ function UrlView({
             </div>
           ))}
         </Card>
+      </div>
+    </div>
+  );
+}
+
+interface NetworkMountSettings {
+  protocol: "cifs" | "smb";
+  server: string;
+  share: string;
+  path: string;
+  domain: string;
+  username: string;
+  password: string;
+  saveCredentials: boolean;
+}
+
+interface NetworkCopyState {
+  status: "idle" | "downloading" | "done" | "failed" | "cancelled";
+  filename: string;
+  received: number;
+  total: number;
+  error?: string;
+}
+
+function NetworkView({
+  onBack,
+  onMount,
+  onCopied,
+  mountInProgress,
+}: {
+  onBack: () => void;
+  onMount: (settings: NetworkMountSettings, mode: RemoteVirtualMediaState["mode"]) => void;
+  onCopied: () => void;
+  mountInProgress: boolean;
+}) {
+  const [settings, setSettings] = useState<NetworkMountSettings | null>(null);
+  const [support, setSupport] = useState({ cifs: false, smb: false });
+  const [usbMode, setUsbMode] = useState<RemoteVirtualMediaState["mode"]>("CDROM");
+  const [copy, setCopy] = useState<NetworkCopyState | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [starting, setStarting] = useState(false);
+
+  const onEvent = useCallback((payload: JsonRpcRequest) => {
+    if (payload.method === "networkCopyState") setCopy(payload.params as NetworkCopyState);
+  }, []);
+  const { send } = useJsonRpc(onEvent);
+
+  // Load once: a reconnect must not wipe what the user typed.
+  const loaded = useRef(false);
+  useEffect(() => {
+    if (loaded.current) return;
+    loaded.current = true;
+    send("getNetworkMountSupport", {}, resp => {
+      if ("result" in resp) setSupport(resp.result as typeof support);
+    });
+    send("getNetworkMountSettings", {}, resp => {
+      if ("result" in resp) setSettings(resp.result as NetworkMountSettings);
+    });
+    send("getNetworkCopyState", {}, resp => {
+      if ("result" in resp) setCopy(resp.result as NetworkCopyState);
+    });
+  }, [send]);
+
+  // The backend mounts a finished copy itself; close once it has.
+  useEffect(() => {
+    if (copy?.status === "done") onCopied();
+  }, [copy?.status, onCopied]);
+
+  if (!settings) return null;
+  // Use the saved protocol if this firmware has it, else the one it has.
+  const protocol = support[settings.protocol] ? settings.protocol : support.cifs ? "cifs" : "smb";
+  const form = { ...settings, protocol };
+  const ready = form.server.trim() && form.share.trim() && /\.(iso|img)$/i.test(form.path);
+  const copying = copy?.status === "downloading";
+  const update = (change: Partial<NetworkMountSettings>) => setSettings({ ...settings, ...change });
+
+  function handleMount() {
+    setError(null);
+    if (protocol === "cifs") return onMount(form, usbMode);
+    setStarting(true);
+    send("startNetworkCopy", { settings: form, mode: usbMode }, resp => {
+      setStarting(false);
+      if ("error" in resp) setError(resp.error.data || resp.error.message);
+      else setCopy(resp.result as NetworkCopyState);
+    });
+  }
+
+  if (copying && copy) {
+    const percent = copy.total > 0 ? Math.min((copy.received / copy.total) * 100, 100) : 0;
+    return (
+      <div className="w-full space-y-4">
+        <ViewHeader
+          title={m.mount_network_copying({ name: formatters.truncateMiddle(copy.filename, 30) })}
+          description={`${formatters.bytes(copy.received)} / ${formatters.bytes(copy.total)}`}
+        />
+        <div className="h-3.5 w-full overflow-hidden rounded-full bg-slate-300 dark:bg-slate-700">
+          <div
+            className="h-3.5 rounded-full bg-blue-700 transition-all duration-500 ease-linear dark:bg-blue-500"
+            style={{ width: `${percent}%` }}
+          ></div>
+        </div>
+        <div className="flex justify-end">
+          <Button
+            size="MD"
+            theme="light"
+            text={m.mount_network_cancel_copy()}
+            onClick={() => send("cancelNetworkCopy", {})}
+          />
+        </div>
+      </div>
+    );
+  }
+
+  const fields: { key: keyof NetworkMountSettings; label: string; placeholder?: string }[] = [
+    { key: "server", label: m.mount_network_server(), placeholder: "192.168.1.10" },
+    { key: "share", label: m.mount_network_share(), placeholder: "isos" },
+    { key: "path", label: m.mount_network_path(), placeholder: "linux/ubuntu.iso" },
+    { key: "domain", label: m.mount_network_domain(), placeholder: "WORKGROUP" },
+    { key: "username", label: m.mount_network_username() },
+    { key: "password", label: m.mount_network_password() },
+  ];
+  const copyError = copy?.status === "failed" ? copy.error : null;
+
+  return (
+    <div className="w-full space-y-4">
+      <ViewHeader
+        title={m.mount_view_network_title()}
+        description={m.mount_view_network_description()}
+      />
+      <div className="flex space-x-4">
+        {(["cifs", "smb"] as const).map(p => (
+          <label key={p} className={cx("flex items-center", { "opacity-50": !support[p] })}>
+            <input
+              type="radio"
+              name="networkProtocol"
+              disabled={!support[p]}
+              checked={protocol === p}
+              onChange={() => update({ protocol: p })}
+              className="form-radio h-3 w-3 rounded-full text-blue-700"
+            />
+            <span className="ml-2 text-sm font-medium text-slate-900 dark:text-white">
+              {p === "cifs" ? m.mount_network_cifs() : m.mount_network_smb()}
+            </span>
+          </label>
+        ))}
+      </div>
+      <p className="text-xs text-slate-600 dark:text-slate-400">
+        {protocol === "cifs"
+          ? m.mount_network_cifs_description()
+          : m.mount_network_smb_description()}
+      </p>
+      <div className="grid gap-4 sm:grid-cols-2">
+        {fields.map(({ key, label, placeholder }) => (
+          <InputFieldWithLabel
+            key={key}
+            label={label}
+            placeholder={placeholder}
+            type={key === "password" ? "password" : "text"}
+            autoComplete={key === "password" ? "new-password" : "off"}
+            value={settings[key] as string}
+            onChange={e => update({ [key]: e.target.value })}
+          />
+        ))}
+      </div>
+      <CheckboxWithLabel
+        label={m.mount_network_save_credentials()}
+        description={m.mount_network_save_credentials_description()}
+        checked={settings.saveCredentials}
+        onChange={e => update({ saveCredentials: e.target.checked })}
+      />
+      {(error || copyError) && (
+        <p className="text-sm break-words text-red-600 dark:text-red-400">{error || copyError}</p>
+      )}
+      <div className="flex w-full items-end justify-between">
+        <UsbModeSelector usbMode={usbMode} setUsbMode={setUsbMode} />
+        <div className="flex space-x-2">
+          <Button size="MD" theme="blank" text={m.back()} onClick={onBack} />
+          <Button
+            size="MD"
+            theme="primary"
+            loading={mountInProgress || starting}
+            text={
+              protocol === "cifs" ? m.mount_button_mount_file() : m.mount_network_copy_and_mount()
+            }
+            disabled={!ready || mountInProgress || starting}
+            onClick={handleMount}
+          />
+        </div>
       </div>
     </div>
   );
