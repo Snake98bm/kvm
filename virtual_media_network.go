@@ -364,7 +364,8 @@ var errNetworkMediaUnmounted = errors.New("the network image was unmounted while
 
 // ownsNetworkMount runs f under virtualMediaStateMutex while img is still the
 // mounted image: an unmount, and a newer mount after it, may run meanwhile,
-// and this mount must not touch the USB medium or the NBD device then.
+// and this mount must not touch the NBD device then. f must not read the
+// image, since reads take the same lock.
 func ownsNetworkMount(img *networkImage, f func() error) error {
 	virtualMediaStateMutex.Lock()
 	defer virtualMediaStateMutex.Unlock()
@@ -391,7 +392,24 @@ func rpcMountWithNetwork(token *APIToken, settings NetworkMediaSettings, mode Vi
 	if err == nil {
 		//TODO: replace by polling on block device having right size
 		time.Sleep(1 * time.Second)
-		err = ownsNetworkMount(img, func() error { return gadget.SetMassStorageImage(nbdDevicePath) })
+		err = ownsNetworkMount(img, func() error { return nil })
+	}
+	if err == nil {
+		// Not under the lock: setting the medium makes the kernel read the
+		// image, and those reads take the lock in remoteImageBackend.
+		err = gadget.SetMassStorageImage(nbdDevicePath)
+		// An unmount in between ejected the medium before this set it; take
+		// it out again unless a newer mount has the USB disk by now.
+		virtualMediaStateMutex.Lock()
+		stale := networkImageReader != img
+		if stale && err == nil && currentVirtualMediaState == nil {
+			_ = ejectMassStorageImage()
+		}
+		virtualMediaStateMutex.Unlock()
+		if stale {
+			img.Close() // the unmount closed the NBD device
+			return errNetworkMediaUnmounted
+		}
 	}
 	if err != nil {
 		logger.Warn().Err(err).Msg("failed to mount network image")
