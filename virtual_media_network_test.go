@@ -39,15 +39,26 @@ func TestResolveNetworkMediaPassword(t *testing.T) {
 	withNetworkMediaConfig(t, NetworkMediaSettings{Server: "nas", Share: "isos", Username: "brad", Password: "secret"})
 
 	s := NetworkMediaSettings{Server: "nas", Share: "isos", Username: "brad", Password: networkMediaPasswordMask}
-	require.NoError(t, resolveNetworkMediaPassword(&s))
+	require.NoError(t, resolveNetworkMediaPassword(nil, &s))
 	assert.Equal(t, "secret", s.Password)
 
 	typed := NetworkMediaSettings{Server: "other", Password: "typed"}
-	require.NoError(t, resolveNetworkMediaPassword(&typed))
+	require.NoError(t, resolveNetworkMediaPassword(nil, &typed))
 	assert.Equal(t, "typed", typed.Password)
 
 	other := NetworkMediaSettings{Server: "nas", Share: "C$", Path: "x.iso", Username: "brad", Password: networkMediaPasswordMask}
-	require.NoError(t, resolveNetworkMediaPassword(&other), "another share on the same server keeps the login")
+	require.NoError(t, resolveNetworkMediaPassword(nil, &other), "another share on the same server keeps the login")
+
+	// An API token below Admin may use a saved password only for its own image.
+	control := &APIToken{Role: APIRoleControl}
+	other.Password = networkMediaPasswordMask
+	assert.ErrorIs(t, resolveNetworkMediaPassword(control, &other), errNetworkMediaPassword)
+	same := NetworkMediaSettings{Server: "nas", Share: "isos", Username: "brad", Password: networkMediaPasswordMask}
+	require.NoError(t, resolveNetworkMediaPassword(control, &same))
+	assert.Equal(t, "secret", same.Password)
+	admin := &APIToken{Role: APIRoleAdmin}
+	other.Password = networkMediaPasswordMask
+	require.NoError(t, resolveNetworkMediaPassword(admin, &other))
 
 	// The saved password is never sent to another server or user.
 	for _, s := range []NetworkMediaSettings{
@@ -56,7 +67,7 @@ func TestResolveNetworkMediaPassword(t *testing.T) {
 		{Server: "nas", Share: "isos", Username: "brad", Domain: "CORP"},
 	} {
 		s.Password = networkMediaPasswordMask
-		assert.ErrorIs(t, resolveNetworkMediaPassword(&s), errNetworkMediaPassword, s)
+		assert.ErrorIs(t, resolveNetworkMediaPassword(nil, &s), errNetworkMediaPassword, s)
 	}
 }
 

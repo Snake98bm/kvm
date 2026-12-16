@@ -92,21 +92,29 @@ func (s *NetworkMediaSettings) displayURL() string {
 
 // resolveNetworkMediaPassword swaps the mask the UI shows for the saved
 // password, only for the server and login it was saved for: another path or
-// share on that server may use it, another server may not.
-func resolveNetworkMediaPassword(s *NetworkMediaSettings) error {
+// share on that server may use it, another server may not. An API token below
+// Admin may only use a saved password for the very image it was saved for,
+// since saving is for Admins.
+func resolveNetworkMediaPassword(token *APIToken, s *NetworkMediaSettings) error {
+	savedNetworkMediaMu.Lock()
+	defer savedNetworkMediaMu.Unlock()
+	return resolveNetworkMediaPasswordHeld(token, s)
+}
+
+// resolveNetworkMediaPasswordHeld is resolveNetworkMediaPassword for a caller
+// that holds savedNetworkMediaMu.
+func resolveNetworkMediaPasswordHeld(token *APIToken, s *NetworkMediaSettings) error {
 	if s.Password != networkMediaPasswordMask {
 		return nil
 	}
 	sameLogin := func(saved NetworkMediaSettings) bool {
 		return saved.Server == s.Server && saved.Username == s.Username && saved.Domain == s.Domain
 	}
-	savedNetworkMediaMu.Lock()
-	defer savedNetworkMediaMu.Unlock()
 	// The entry for this very image first, then any with the same login.
 	i := slices.IndexFunc(config.SavedNetworkMedia, func(saved NetworkMediaSettings) bool {
 		return sameLogin(saved) && saved.location() == s.location()
 	})
-	if i < 0 {
+	if i < 0 && (token == nil || token.Role.allows(APIRoleAdmin)) {
 		i = slices.IndexFunc(config.SavedNetworkMedia, sameLogin)
 	}
 	if i < 0 {
@@ -283,14 +291,14 @@ func (img *networkImage) Close() {
 // networkImageReader is set and cleared under virtualMediaStateMutex.
 var networkImageReader *networkImage
 
-func prepareNetworkMount(s NetworkMediaSettings, mode VirtualMediaMode) (*networkImage, error) {
+func prepareNetworkMount(token *APIToken, s NetworkMediaSettings, mode VirtualMediaMode) (*networkImage, error) {
 	if err := s.normalize(); err != nil {
 		return nil, err
 	}
 	if s.Path == "" {
 		return nil, errors.New("enter the path to the image file on the share")
 	}
-	if err := resolveNetworkMediaPassword(&s); err != nil {
+	if err := resolveNetworkMediaPassword(token, &s); err != nil {
 		return nil, err
 	}
 
@@ -349,32 +357,44 @@ func prepareNetworkMount(s NetworkMediaSettings, mode VirtualMediaMode) (*networ
 	return img, nil
 }
 
-func rpcMountWithNetwork(settings NetworkMediaSettings, mode VirtualMediaMode) error {
-	img, err := prepareNetworkMount(settings, mode)
+var errNetworkMediaUnmounted = errors.New("the network image was unmounted while it was being mounted")
+
+// ownsNetworkMount runs f under virtualMediaStateMutex while img is still the
+// mounted image: an unmount, and a newer mount after it, may run meanwhile,
+// and this mount must not touch the USB medium or the NBD device then.
+func ownsNetworkMount(img *networkImage, f func() error) error {
+	virtualMediaStateMutex.Lock()
+	defer virtualMediaStateMutex.Unlock()
+	if networkImageReader != img {
+		return errNetworkMediaUnmounted
+	}
+	return f()
+}
+
+func rpcMountWithNetwork(token *APIToken, settings NetworkMediaSettings, mode VirtualMediaMode) error {
+	img, err := prepareNetworkMount(token, settings, mode)
 	if err != nil {
 		return err
 	}
 
 	dev := NewNBDDevice()
-	nbdDevice = dev
-	err = dev.Start()
+	err = ownsNetworkMount(img, func() error {
+		nbdDevice = dev // an unmount from here on closes it
+		return nil
+	})
+	if err == nil {
+		err = dev.Start()
+	}
 	if err == nil {
 		//TODO: replace by polling on block device having right size
 		time.Sleep(1 * time.Second)
-		err = gadget.SetMassStorageImage(nbdDevicePath)
+		err = ownsNetworkMount(img, func() error { return gadget.SetMassStorageImage(nbdDevicePath) })
 	}
 	if err != nil {
 		logger.Warn().Err(err).Msg("failed to mount network image")
-		// An unmount, and maybe a newer mount, may have run meanwhile: undo
-		// only this mount.
-		virtualMediaStateMutex.RLock()
-		current := networkImageReader == img
-		virtualMediaStateMutex.RUnlock()
-		if current {
-			_ = unmountImageLocked()
-		} else {
-			img.Close()
-			dev.Close()
+		// Undo only this mount, in the same hold of the lock as the check.
+		if ownsNetworkMount(img, unmountImageHeld) != nil {
+			img.Close() // already unmounted, which closed the NBD device too
 		}
 		return err
 	}
@@ -393,11 +413,11 @@ type NetworkMediaEntry struct {
 
 // rpcListNetworkMediaFolder lists the folders and .iso/.img files in
 // settings.Path, or at the top of the share when it is empty.
-func rpcListNetworkMediaFolder(settings NetworkMediaSettings) ([]NetworkMediaEntry, error) {
+func rpcListNetworkMediaFolder(token *APIToken, settings NetworkMediaSettings) ([]NetworkMediaEntry, error) {
 	if err := settings.normalize(); err != nil {
 		return nil, err
 	}
-	if err := resolveNetworkMediaPassword(&settings); err != nil {
+	if err := resolveNetworkMediaPassword(token, &settings); err != nil {
 		return nil, err
 	}
 	conn, share, err := openShare(settings, time.Now().Add(networkMediaTimeout), func(net.Conn) bool { return true })
@@ -457,10 +477,13 @@ func rpcSetNetworkMediaSettings(settings NetworkMediaSettings) error {
 	if err := settings.normalize(); err != nil {
 		return err
 	}
-	if err := resolveNetworkMediaPassword(&settings); err != nil {
+	// The password is resolved under the same lock as the save, so a delete
+	// in between cannot be undone by a login copied before it.
+	savedNetworkMediaMu.Lock()
+	if err := resolveNetworkMediaPasswordHeld(nil, &settings); err != nil {
+		savedNetworkMediaMu.Unlock()
 		return err
 	}
-	savedNetworkMediaMu.Lock()
 	saved := []NetworkMediaSettings{settings}
 	for _, s := range config.SavedNetworkMedia {
 		if s.location() != settings.location() && len(saved) < networkMediaSavedMax {

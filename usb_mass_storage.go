@@ -263,7 +263,12 @@ func rpcGetVirtualMediaState() (*VirtualMediaState, error) {
 func unmountImageLocked() error {
 	virtualMediaStateMutex.Lock()
 	defer virtualMediaStateMutex.Unlock()
+	return unmountImageHeld()
+}
 
+// unmountImageHeld is unmountImageLocked for a caller that holds
+// virtualMediaStateMutex.
+func unmountImageHeld() error {
 	if networkImageReader != nil { // first, so a read stuck on the share cannot hold up the eject
 		networkImageReader.Close() // stays set: a read after a failed eject gets an error
 	}
