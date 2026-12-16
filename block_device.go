@@ -18,11 +18,13 @@ type remoteImageBackend struct {
 // eject waits for the reads in progress.
 func (r remoteImageBackend) ReadAt(p []byte, off int64) (n int, err error) {
 	logger.Debug().Int64("read size", int64(len(p))).Int64("off", off).Msg("read size and off")
-	reader := httpRangeReader.Load()
-	if reader == nil {
-		return 0, errors.New("image not mounted")
+	if reader := httpRangeReader.Load(); reader != nil {
+		return reader.ReadAt(p, off)
 	}
-	return reader.ReadAt(p, off)
+	if img := networkImageReader.Load(); img != nil {
+		return img.ReadAt(p, off)
+	}
+	return 0, errors.New("image not mounted")
 }
 
 func (r remoteImageBackend) WriteAt(p []byte, off int64) (n int, err error) {

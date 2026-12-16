@@ -232,6 +232,8 @@ const (
 	Storage VirtualMediaSource = "Storage"
 	// Builtin is a disc the firmware makes: the OS Services installer.
 	Builtin VirtualMediaSource = "Builtin"
+	// Network is an image on a network file share.
+	Network VirtualMediaSource = "Network"
 )
 
 type VirtualMediaMode string
@@ -261,11 +263,21 @@ func rpcGetVirtualMediaState() (*VirtualMediaState, error) {
 func unmountImageLocked() error {
 	virtualMediaStateMutex.Lock()
 	defer virtualMediaStateMutex.Unlock()
+	return unmountImageHeld()
+}
 
+// unmountImageHeld is unmountImageLocked for a caller that holds
+// virtualMediaStateMutex.
+func unmountImageHeld() error {
 	// The eject waits for a read in progress, so a stalled read must end first.
 	reader := httpRangeReader.Load()
 	if reader != nil {
 		reader.Close()
+	}
+
+	// A closed network image stays set: a read after a failed eject gets an error.
+	if network := networkImageReader.Load(); network != nil {
+		network.Close()
 	}
 
 	if err := ejectMassStorageImage(); err != nil {
@@ -281,6 +293,7 @@ func unmountImageLocked() error {
 		nbdDevice = nil
 	}
 	httpRangeReader.Store(nil)
+	networkImageReader.Store(nil)
 	currentVirtualMediaState = nil
 	return nil
 }
