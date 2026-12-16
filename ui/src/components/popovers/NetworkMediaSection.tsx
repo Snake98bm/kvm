@@ -66,7 +66,8 @@ function parseLocation(location: string) {
     .replaceAll("/", "\\")
     .replace(/^\\+/, "")
     .split("\\");
-  return { server, share, path: path.join("\\") };
+  // Empty parts, from a trailing or doubled \, are dropped.
+  return { server, share, path: path.filter(Boolean).join("\\") };
 }
 
 // DOMAIN\user names the domain; a bare user is an account on the server itself.

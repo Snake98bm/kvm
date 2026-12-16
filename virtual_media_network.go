@@ -63,6 +63,9 @@ func (s *NetworkMediaSettings) normalize() error {
 	s.Server = strings.Trim(strings.TrimSpace(s.Server), `/\`)
 	s.Share = strings.Trim(strings.TrimSpace(s.Share), `/\`)
 	s.Path = strings.Trim(strings.ReplaceAll(strings.TrimSpace(s.Path), "/", `\`), `\`)
+	for strings.Contains(s.Path, `\\`) {
+		s.Path = strings.ReplaceAll(s.Path, `\\`, `\`)
+	}
 	s.Username = strings.TrimSpace(s.Username)
 	s.Domain = strings.TrimSpace(s.Domain)
 	switch {

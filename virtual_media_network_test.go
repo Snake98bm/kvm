@@ -9,7 +9,7 @@ import (
 )
 
 func TestNetworkMediaSettingsNormalize(t *testing.T) {
-	s := NetworkMediaSettings{Server: ` \\nas.local\ `, Share: "/isos/", Path: `/linux/ubuntu.iso`, Username: " brad "}
+	s := NetworkMediaSettings{Server: ` \\nas.local\ `, Share: "/isos/", Path: `/linux\\\ubuntu.iso`, Username: " brad "}
 	require.NoError(t, s.normalize())
 	assert.Equal(t, NetworkMediaSettings{Protocol: "auto", Server: "nas.local", Share: "isos", Path: `linux\ubuntu.iso`, Username: "brad"}, s)
 	assert.Equal(t, "smb://nas.local/isos/linux/ubuntu.iso", s.displayURL())
